@@ -1,2 +1,4 @@
-*.html linguist-generated=true
+*.html linguist-generated=true linguist-detectable=false
 *.Rmd linguist-language=R linguist-detectable=true
+*.R linguist-detectable=true
+*.py linguist-detectable=true

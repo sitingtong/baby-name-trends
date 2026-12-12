@@ -1,0 +1,462 @@
+---
+title: "Analysis Report 1: Exploratory Data Analysis and Visualization"
+author: "Siting Tong"
+output: pdf_document
+header-includes:
+  - \usepackage{float}
+  - \usepackage{placeins}
+---
+
+**Interactive web version:** https://01a11ec5-2315-496e-b115-fd8835d42ab0.share.connect.posit.cloud/
+  
+```{r setup, echo=TRUE, message=FALSE, warning=FALSE}
+library(tidyverse)
+
+d <- read_csv("data/england_wales_names.csv",
+              show_col_types = FALSE)
+```
+
+# Data
+
+## 1. Name and source
+
+The dataset is `england_wales_names.csv`, part of the
+[UK Baby Names dataset](https://github.com/rfordatascience/tidytuesday/tree/main/data/2026/2026-06-16)
+posted by R4DS TidyTuesday and curated by Nicola Rennie. This version was
+released on June 16, 2026 and uses the Office for National Statistics (ONS)
+1996-to-2024 edition of the baby-name data. I downloaded the dataset on
+September 20, 2026.
+
+## 2. Collector and purpose
+
+The underlying data come from birth registrations in England and Wales.
+Birth registration is carried out by the Local Registration Service in
+partnership with the General Register Office (GRO), and the Office for
+National Statistics (ONS) compiles these records into annual baby-name
+statistics. The published data are intended to report the counts and
+popularity rankings of first names given to live-born baby boys and girls
+in England and Wales.
+
+## 3. Collection
+
+The data were gathered from first names recorded when live births were
+registered in England and Wales. The dataset covers births from 1996 through
+2024, and names are analyzed by spelling. One row represents one first name
+for one sex in one year, together with the number of babies given that name
+and the name's popularity rank within that year and sex.
+
+## 4. Licence and permissions
+
+The TidyTuesday page does not state a separate licence for this CSV, so the
+data retain the licence of the original source. ONS material is reusable under
+the Open Government Licence, which permits users to copy, publish, distribute,
+adapt, and reuse the information for commercial and non-commercial purposes,
+provided that the source is acknowledged.
+
+## 5. Structure
+
+The file has `r nrow(d)` rows and `r ncol(d)` columns.
+
+| Column | Meaning | Stored as | Units | Range or levels | Notes |
+|:---|:---|:---|:---|:---|:---|
+| `Year` | Year of birth | `dbl` | year | `r min(d$Year)` to `r max(d$Year)` | The documentation describes this variable as an integer, but `read_csv()` stores it as `dbl`. |
+| `Sex` | Sex associated with the name record | `chr` | — | Boy (`r sum(d$Sex == "Boy")` rows), Girl (`r sum(d$Sex == "Girl")` rows) | — |
+| `Name` | First name recorded at birth | `chr` | — | `r n_distinct(d$Name)` distinct names | Names are distinguished by exact spelling. |
+| `Number` | Number of babies of that sex given the name in that year | `dbl` | babies | `r min(d$Number)` to `r format(max(d$Number), scientific = FALSE)` | Documented as an integer but stored as `dbl`; counts of two or fewer are suppressed. |
+| `Rank` | Name's popularity rank within year and sex | `dbl` | rank | `r min(d$Rank)` to `r max(d$Rank)` | Documented as an integer but stored as `dbl`; lower values indicate a higher popularity rank. |
+  
+
+## 6. Missing values
+  
+The dataset contains `r sum(is.na(d))` values stored as `NA`, so none of the
+five columns contain conventional missing values. However, the `Name` column
+contains `r sum(d$Name == "[x]")` rows coded as `[x]`, all in
+`r paste(unique(d$Sex[d$Name == "[x]"]), collapse = ", ")` records from
+`r paste(sort(unique(d$Year[d$Name == "[x]"])), collapse = ", ")`.
+
+In addition, names given to two or fewer babies are suppressed in the
+published data for confidentiality. Therefore, the absence of `NA` values
+does not mean that the underlying baby-name data are completely observed.
+
+## 7. Known issues
+
+The source documentation states that names given to two or fewer babies are
+not included in the published data to protect confidentiality. As a result,
+the dataset does not contain every name used in each year and should not be
+interpreted as a complete record of all registered baby names.
+
+In addition, `r sum(d$Name == "[x]")`
+`r paste(unique(d$Sex[d$Name == "[x]"]), collapse = ", ")` records from
+`r paste(sort(unique(d$Year[d$Name == "[x]"])), collapse = ", ")`
+contain `[x]` in the `Name` column rather than a reported name. These rows appear to reflect a
+source-format issue and should not be interpreted as ordinary baby names.
+I found `r sum(duplicated(d))` duplicated rows, and the remaining variable
+types are consistent with the values in the file.
+
+## 8. Changes made
+
+I made no changes to the dataset when reading it into R. I checked the
+variables for missing values, duplicated rows, unusual values, and whether
+their stored types were appropriate. The `r sum(d$Name == "[x]")` `[x]` values in `Name` were
+left unchanged because `Name` is not a variable used in the analysis, and
+the corresponding `Year`, `Number`, and `Sex` values are present. No rows
+were removed or values recoded at import.
+
+## 9. Citation
+
+The TidyTuesday page does not provide a specific citation format. I cite both
+the posted dataset and its original source:
+  
+R4DS TidyTuesday (2026). *UK Baby Names*. TidyTuesday, GitHub.
+[UK Baby Names dataset](https://github.com/rfordatascience/tidytuesday/tree/main/data/2026/2026-06-16).
+Accessed September 20, 2026.
+
+Office for National Statistics (2025). *Baby names in England and Wales:
+from 1996, 1996 to 2024 edition*. Office for National Statistics.
+[ONS baby names dataset](https://www.ons.gov.uk/peoplepopulationandcommunity/birthsdeathsandmarriages/livebirths/datasets/babynamesinenglandandwalesfrom1996).
+Accessed September 20, 2026.
+
+# Research question
+
+Choosing a first name is a decision almost every family makes, and how many
+babies share each name shows whether naming is concentrated on a few popular
+names or spread across many. Looking at the whole distribution of these counts,
+rather than only an average, can show whether any change happened among typical
+names, among the most popular names, or both. An answer would tell readers
+whether the most popular names became less dominant between 1996 and 2024, and
+whether boys' and girls' names followed the same pattern.
+
+How were the numbers of babies given each recorded name within a year and sex group (`Number`, in babies) distributed from 1996 to 2024, how did this distribution change across calendar year (`Year`, in years), and did the pattern differ between boys' and girls' name records (`Sex`)?
+  
+# Variables of interest
+  
+- `Year` (discrete quantitative, stored as `dbl`): the calendar year in which the babies
+were born, in years; observed from `r min(d$Year)` to `r max(d$Year)`,
+with median `r median(d$Year)`.
+
+- `Number` (discrete quantitative count, stored as `dbl`): the number of babies of a particular
+sex given a particular recorded name within a year, in babies; observed from
+`r min(d$Number)` to `r format(max(d$Number), scientific = FALSE)`,
+with median `r median(d$Number)`.
+
+- `Sex` (binary, stored as `chr`): whether the name record relates to baby boys
+or girls; the levels are Boy (`r sum(d$Sex == "Boy")` rows) and Girl
+(`r sum(d$Sex == "Girl")` rows).
+
+# Data wrangling
+
+No preprocessing changes were required before the analysis. I checked the
+variables of interest for missing values, duplicated rows, unusual values,
+and inappropriate stored types. `Year`, `Number`, and `Sex` each contain
+`r sum(is.na(d$Year))`, `r sum(is.na(d$Number))`, and
+`r sum(is.na(d$Sex))` missing values, respectively, so no observations were
+removed for missingness.
+
+The `r sum(d$Name == "[x]")` `[x]` values identified in the `Name` column were left unchanged
+because `Name` is not used in the analysis and the corresponding `Year`,
+`Number`, and `Sex` values are present. No rows were removed and no variables
+were recoded before analysis.
+
+# Figures and interpretations
+
+## Overall distribution of baby-name counts
+
+```{r figure-one, fig.cap="Distribution of baby counts across all name-year-sex records from 1996 to 2024 on a logarithmic x-axis. Each bar counts how many name-year-sex records fall within a range of baby counts; the ranges double in width (3–5, 6–10, 11–20 babies, and so on). Dashed lines mark the median and the 90th percentile. Most records contain relatively few babies, while a small number have much larger counts.", fig.pos='H'}
+
+bin_edges <- 2.5 * 2^(0:13)  # 2.5, 5, 10, 20, ...: each bin is twice as wide
+
+binned_counts <- d |>
+  mutate(bin = cut(Number, breaks = bin_edges, labels = FALSE)) |>
+  count(bin) |>
+  mutate(xmin = bin_edges[bin], xmax = bin_edges[bin + 1])
+
+median_number <- median(d$Number)
+p90_number <- unname(quantile(d$Number, 0.90))
+
+ggplot(binned_counts) +
+  geom_rect(aes(xmin = xmin, xmax = xmax, ymin = 0, ymax = n),
+            fill = "grey35", color = "white") +
+  geom_vline(xintercept = c(median_number, p90_number),
+             linetype = "dashed") +
+  annotate("text", x = median_number, y = Inf,
+           label = paste("median =", median_number),
+           hjust = -0.1, vjust = 1.5) +
+  annotate("text", x = p90_number, y = Inf,
+           label = paste("90th percentile =", p90_number),
+           hjust = -0.1, vjust = 1.5) +
+  scale_x_log10(breaks = c(3, 10, 30, 100, 300, 1000, 10000),
+                labels = scales::comma) +
+  scale_y_continuous(labels = scales::comma) +
+  theme_minimal() +
+  labs(
+    x = "Number of babies given the name (babies, log scale)",
+    y = "Name-year-sex records in each baby-count range (records)"
+  )
+
+```
+
+\FloatBarrier
+
+### Supporting Numbers
+
+```{r numbers-one, results='hide'}
+number_median <- median(d$Number)
+number_p90 <- quantile(d$Number, 0.90)
+number_max <- max(d$Number)
+```
+
+
+### Figure 1 interpretation
+
+Figure 1 pools all name-year-sex records across 1996--2024 to show the
+overall shape of the distribution. Each record represents one name for one
+sex in one year, and the histogram groups those records by how many babies
+received that name. The median record contains `r number_median` babies,
+while 90% of records contain no more than `r number_p90` babies; the largest
+record contains `r format(number_max, scientific = FALSE)` babies. The large
+difference between the typical record and the upper end of the distribution
+shows that baby-name counts are strongly right-skewed: most recorded names
+are given to relatively few babies, while a small number reach much larger
+counts. However, Figure 1 pools all years and both sex groups, so it cannot
+show whether the distribution changed from 1996 to 2024 or whether the
+pattern differs between girls' and boys' names. This skew motivates comparing the median with an upper percentile in Figure 2 rather than relying on a single mean.
+
+## Change in the distribution over time
+
+```{r year-summary, results='hide'}
+# Calculate the annual summaries
+year_summary <- d |>
+  group_by(Year) |>
+  summarize(
+    median = median(Number),
+    p95 = quantile(Number, 0.95),
+    .groups = "drop"
+  )
+
+year_summary_long <- year_summary |>
+  pivot_longer(
+    cols = c(median, p95),
+    names_to = "summary",
+    values_to = "Number"
+  ) |>
+  mutate(
+    summary = recode(
+      summary,
+     median = "Median (typical record)",
+     p95 = "95th percentile (upper end)"
+    )
+  )
+
+```
+
+
+```{r figure-two, fig.cap="Annual median and 95th percentile of baby counts, pooling boys' and girls' name records. For each year, the median summarizes a typical recorded name, while the 95th percentile summarizes the upper end of that year's distribution. The median stays low across the period, while the upper end generally becomes lower. Each point represents one year's median or 95th percentile across all published name records."}
+
+endpoint_labels <- year_summary_long |>
+  filter(Year %in% c(min(Year), max(Year)))
+
+ggplot(
+  year_summary_long,
+  aes(x = Year, y = Number, color = summary)
+) +
+  geom_line(linewidth = 0.8) +
+  geom_point(size = 1.5) +
+  geom_text(data = endpoint_labels, aes(label = round(Number)),
+            vjust = -0.8, show.legend = FALSE) +
+  scale_x_continuous(
+    breaks = c(1996, 2000, 2005, 2010, 2015, 2020, 2024)
+  ) +
+  labs(
+    x = "Calendar year (year)",
+    y = "Number of babies given the name (babies)",
+    color = "Part of the distribution"
+  )
+
+```
+
+### Supporting Numbers
+
+```{r numbers-two, results='hide'}
+first_year <- min(d$Year)
+last_year <- max(d$Year)
+
+median_first <- year_summary$median[
+  year_summary$Year == first_year
+]
+
+median_last <- year_summary$median[
+  year_summary$Year == last_year
+]
+
+p95_first <- year_summary$p95[
+  year_summary$Year == first_year
+]
+
+p95_last <- year_summary$p95[
+  year_summary$Year == last_year
+]
+
+p95_difference <- p95_first - p95_last
+```
+
+### Figure 2 Interpretation
+
+Figure 2 compares the center of each year's distribution with its upper end.
+The median is included as a benchmark for a typical recorded name: it was
+`r median_first` babies in `r first_year` and `r median_last` babies in
+`r last_year`. In contrast, the 95th percentile decreased from
+`r p95_first` to `r p95_last` babies, a decrease of
+`r p95_difference` babies. Because the median remained unchanged while the
+upper-end summary fell, the clearest change occurred among more popular
+names rather than across the distribution as a whole. However, Figure 2
+pools boys' and girls' records, so it cannot show whether the same pattern
+occurred within both sex groups. The decline was not monotonic: after a steep early decrease, the upper tail partially rebounded before falling again near the end of the period.
+
+
+## Upper-tail change by sex
+
+```{r sex-year-summary, results='hide'}
+sex_year_summary <- d |>
+  group_by(Year, Sex) |>
+  summarize(
+    p95 = quantile(Number, 0.95),
+    .groups = "drop"
+  )
+```
+
+```{r figure-three, fig.cap="Annual 95th percentile of baby counts calculated separately for boys' and girls' name records. Each point summarizes all recorded names for one sex in one year; it does not represent an individual name. The upper end becomes lower from 1996 to 2024 in both groups, while boys' name records remain higher. The y-axis does not start at zero."}
+
+ggplot(
+  sex_year_summary,
+  aes(x = Year, y = p95)
+) +
+  geom_line(linewidth = 0.8) +
+  geom_point(size = 1.5) +
+  facet_wrap(
+    ~ Sex,
+    labeller = as_labeller(c(
+    Boy = "Boys' name records",
+    Girl = "Girls' name records"
+  ))
+) +
+  scale_x_continuous(
+    breaks = c(1996, 2000, 2005, 2010, 2015, 2020, 2024)
+  ) +
+  labs(
+    x = "Calendar year (year)",
+    y = "95th percentile of baby-name count (babies)"
+  )
+```
+
+### Supporting Numbers
+
+```{r numbers-three, results='hide'}
+boy_p95_first <- sex_year_summary$p95[
+  sex_year_summary$Year == first_year &
+    sex_year_summary$Sex == "Boy"
+]
+
+boy_p95_last <- sex_year_summary$p95[
+  sex_year_summary$Year == last_year &
+    sex_year_summary$Sex == "Boy"
+]
+
+girl_p95_first <- sex_year_summary$p95[
+  sex_year_summary$Year == first_year &
+    sex_year_summary$Sex == "Girl"
+]
+
+girl_p95_last <- sex_year_summary$p95[
+  sex_year_summary$Year == last_year &
+    sex_year_summary$Sex == "Girl"
+]
+
+boy_p95_change <- boy_p95_first - boy_p95_last
+girl_p95_change <- girl_p95_first - girl_p95_last
+
+boy_p95_pct  <- 100 * boy_p95_change / boy_p95_first
+girl_p95_pct <- 100 * girl_p95_change / girl_p95_first
+
+```
+
+### Figure 3 Interpretation
+Figure 3 repeats the upper-tail summary from Figure 2 separately within each
+sex group. For each year, the 95th percentile is calculated across all boys'
+name records and separately across all girls' name records; the lines
+therefore summarize yearly distributions rather than track particular names
+over time. For boys' names, the 95th percentile decreased from
+`r round(boy_p95_first, 1)` babies in `r first_year` to
+`r round(boy_p95_last, 1)` babies in `r last_year`, a decrease of
+`r round(boy_p95_change, 1)` babies (`r round(boy_p95_pct)`%). For girls' names, it decreased from
+`r round(girl_p95_first, 1)` to `r round(girl_p95_last, 1)` babies, a
+decrease of `r round(girl_p95_change, 1)` babies (`r round(girl_p95_pct)`%).
+
+The decline in the upper part of the distribution therefore appears in both
+sex groups rather than being driven by only one group. The boys' distribution
+also has a higher 95th percentile than the girls' distribution at both ends
+of the study period. However, Figure 3 describes differences across year and
+sex; it cannot explain why the upper tail became lower or why boys' names
+tend to have higher upper-tail counts. The boys' series is more variable, with a mid-period rebound, whereas the girls' series declines more steadily before leveling off and then falling again near the end.
+
+# Discussion
+
+## Summary
+
+The distribution of babies per recorded name is strongly right-skewed:
+most name-year-sex records contain relatively few babies, while a small
+number reach much larger counts. From `r first_year` to `r last_year`,
+the median remained at `r median_first` babies, while the 95th percentile
+decreased from `r p95_first` to `r p95_last` babies. This indicates that
+the clearest change over time occurred in the upper part of the distribution
+rather than near its center. The decline in the upper tail appeared for both
+boys' and girls' names, although boys' names had higher 95th-percentile counts
+than girls' names at both the beginning and end of the study period. Together,
+the three figures show that baby-name counts remained strongly right-skewed
+from 1996 to 2024, while the upper end of the annual distribution shifted
+toward lower baby counts in later years in both sex groups.
+
+## Implications
+
+These findings show why changes in baby-name popularity are better described
+using multiple parts of the distribution rather than a single average.
+Researchers examining naming patterns could distinguish changes among
+typical names from changes among the most popular names by considering
+both the center and upper tail of the distribution. Comparing boys' and
+girls' records separately also shows whether an overall pattern is shared
+across groups rather than being driven by only one of them. The lower upper tail is consistent with naming choices becoming less concentrated among the most popular names, although raw counts alone cannot establish that after accounting for changes in total births.
+
+## Limitations
+
+First, names given to two or fewer babies are suppressed in the published
+data for confidentiality. The dataset therefore does not contain the complete
+lower end of the baby-name distribution, so this analysis cannot fully
+describe changes among the rarest names or the total diversity of names used.
+
+Second, `Number` records raw baby counts rather than each name's proportion
+of all births in a year. If the total number of births changed between 1996
+and 2024, part of the decline in upper-tail counts could reflect differences
+in the size of the birth cohort rather than only a change in how concentrated
+name choices were.
+
+Because names given to two or fewer babies are suppressed, the median of 6 describes the published name records rather than the full set of names actually used.
+
+## Future directions
+
+A useful next step would be to add the total number of births for each year
+and sex group and express each name's count as a proportion of births rather
+than as a raw count. The same distribution and upper-tail comparisons could
+then be repeated using these proportions. This would show whether the decline
+among the most popular names remains after accounting for differences in the
+number of babies born in each year.
+
+# Generative AI disclosure
+
+I used ChatGPT to help organize the report, revise the research question and
+written explanations for clarity, refine the design and interpretation of
+the figures, and adapt the analysis for the interactive web version,
+including the Plotly presentation. I wrote and ran the R code, checked the
+numerical results against the data, and reviewed the final report and
+website content myself.
+
+
+

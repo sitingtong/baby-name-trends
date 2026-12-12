@@ -39,4 +39,4 @@ python build_portfolio.py
 Original raw results retain three `[x]` records for comparability. The new normalized and top-ten analyses exclude those unnamed records from both numerator and denominator. Names given to two or fewer babies are suppressed, so the denominator is **not all births**. This analysis is descriptive and does not identify causes of naming changes.
 
 ## Project context
-The original course project used R, tidyverse, ggplot2 and Plotly. The December 2026 portfolio extension responds to feedback about overlapping pooled figures and an analysis that could be performed with the existing data. The original Rmd disclosures are retained. AI assisted the new R/Python code, calculations, figures and documentation. The author should review and rerun the revised analysis before presenting it as their work. Course publication permission should be confirmed before making this repository public. No grading comments, course instructions or raw CSV are included.
+The original course project used R, tidyverse, ggplot2 and Plotly. The original Rmd disclosures are retained. 
